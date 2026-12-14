@@ -1,0 +1,63 @@
+name: Windows x64 build and smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '*.ps1'
+      - '*.bat'
+      - '*.txt'
+      - '.github/workflows/windows-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        shell: pwsh
+        run: py -3 -m pip install -r requirements.txt pytest
+      - name: Verify Python source syntax
+        shell: pwsh
+        run: py -3 -m compileall -q src tests
+      - name: Run unit tests
+        shell: pwsh
+        run: py -3 -m pytest -q
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install and checksum official JADX runtime
+        shell: pwsh
+        run: ./setup_windows.ps1
+      - name: Build Windows application and run bundled-tool smoke test
+        shell: pwsh
+        run: ./build_windows.ps1
+      - name: Verify smoke-test reports
+        shell: pwsh
+        run: |
+          $report = Get-Content dist/ApkCodeWorkbench/self-test-result.json -Raw | ConvertFrom-Json
+          if (-not $report.ok) { throw $report.message }
+          Write-Host $report.message
+          $decompile = Get-Content dist/ApkCodeWorkbench/decompile-smoke-test-result.json -Raw | ConvertFrom-Json
+          if (-not $decompile.ok) { throw $decompile.message }
+          Write-Host $decompile.message
+      - name: Package Windows x64 application
+        shell: pwsh
+        run: Compress-Archive -Path dist/ApkCodeWorkbench/* -DestinationPath ApkCodeWorkbench-Windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ApkCodeWorkbench-Windows-x64
+          path: ApkCodeWorkbench-Windows-x64.zip
+          if-no-files-found: error
