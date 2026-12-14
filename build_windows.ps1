@@ -35,7 +35,10 @@ Copy-Item -Path 'THIRD_PARTY_NOTICES.md' -Destination 'dist\ApkCodeWorkbench\THI
 $Exe = Join-Path $Root 'dist\ApkCodeWorkbench\ApkCodeWorkbench.exe'
 if (-not (Test-Path $Exe)) { throw 'Expected application executable was not generated.' }
 & $Exe --self-test
-if ($LASTEXITCODE -ne 0) { throw 'Packaged application self-test failed. Inspect self-test-result.json.' }
+$SelfTestReport = Join-Path (Split-Path $Exe -Parent) 'self-test-result.json'
+if (-not (Test-Path $SelfTestReport)) { throw 'Packaged application self-test did not create self-test-result.json.' }
+$SelfTest = Get-Content $SelfTestReport -Raw | ConvertFrom-Json
+if (-not $SelfTest.ok) { throw "Packaged application self-test failed: $($SelfTest.message)" }
 
 $Javac = Get-Command javac -ErrorAction SilentlyContinue
 if ($Javac) {
@@ -46,7 +49,10 @@ if ($Javac) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile Java smoke fixture.' }
     $FixtureClass = Join-Path $FixtureOutput 'com\example\apkworkbench\SmokeFixture.class'
     & $Exe --decompile-smoke-test $FixtureClass $FixtureDecompile
-    if ($LASTEXITCODE -ne 0) { throw 'Packaged decompilation smoke test failed.' }
+    $DecompileReport = Join-Path (Split-Path $Exe -Parent) 'decompile-smoke-test-result.json'
+    if (-not (Test-Path $DecompileReport)) { throw 'Decompilation smoke test did not create its report.' }
+    $Decompile = Get-Content $DecompileReport -Raw | ConvertFrom-Json
+    if (-not $Decompile.ok) { throw "Packaged decompilation smoke test failed: $($Decompile.message)" }
 } else {
     throw 'JDK javac is required for the decompilation smoke test but was not found on PATH.'
 }
