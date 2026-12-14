@@ -12,16 +12,33 @@ from apk_workbench.config import APP_NAME, APP_VERSION
 from apk_workbench.services.jadx_service import JadxService
 
 
+def _write_console_message(message: str) -> None:
+    """Write when a console exists; PyInstaller --windowed sets both streams to None."""
+    stream = sys.stdout or sys.stderr
+    if stream is not None:
+        try:
+            stream.write(message + "\n")
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+
+
+def _write_test_report(filename: str, ok: bool, message: str) -> None:
+    try:
+        report_path = Path(sys.executable).resolve().parent / filename
+        report_path.write_text(
+            json.dumps({"ok": ok, "message": message}, indent=2),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+
 def main() -> int:
     if "--self-test" in sys.argv:
         ok, message = JadxService().self_test()
-        try:
-            (Path(sys.executable).resolve().parent / "self-test-result.json").write_text(
-                json.dumps({"ok": ok, "message": message}, indent=2), encoding="utf-8"
-            )
-        except OSError:
-            pass
-        print(message)
+        _write_test_report("self-test-result.json", ok, message)
+        _write_console_message(message)
         return 0 if ok else 2
 
     if "--decompile-smoke-test" in sys.argv:
@@ -45,13 +62,8 @@ def main() -> int:
         except Exception as exc:
             ok = False
             message = f"Decompilation smoke test failed: {exc}"
-        try:
-            (Path(sys.executable).resolve().parent / "decompile-smoke-test-result.json").write_text(
-                json.dumps({"ok": ok, "message": message}, indent=2), encoding="utf-8"
-            )
-        except OSError:
-            pass
-        print(message)
+        _write_test_report("decompile-smoke-test-result.json", ok, message)
+        _write_console_message(message)
         return 0 if ok else 3
 
     from PySide6.QtWidgets import QApplication
