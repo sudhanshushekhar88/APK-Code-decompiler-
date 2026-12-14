@@ -31,9 +31,11 @@ class JadxServiceTests(unittest.TestCase):
                 Path(r"C:\Program Files\JADX\bin\jadx.bat"),
                 ["-d", r"C:\Output Folder", r"C:\Input Files\app.apk"],
             )
-            self.assertFalse(shell)
-            self.assertEqual(command[1:4], ["/d", "/s", "/c"])
-            self.assertIn("jadx.bat", command[4])
+            self.assertTrue(shell)
+            self.assertIsInstance(command, str)
+            self.assertIn('"C:\\Program Files\\JADX\\bin\\jadx.bat"', command)
+            self.assertIn('"C:\\Output Folder"', command)
+            self.assertIn('"C:\\Input Files\\app.apk"', command)
         else:
             self.skipTest("Windows cmd.exe command-line construction test")
 
