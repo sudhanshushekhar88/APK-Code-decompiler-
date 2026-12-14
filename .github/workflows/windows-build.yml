@@ -22,18 +22,25 @@ jobs:
       PYTHONPATH: src
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Set up Python 3.12 x64
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          architecture: 'x64'
+      - name: Confirm selected Python interpreter
+        shell: pwsh
+        run: |
+          python --version
+          python -c "import sys; print(sys.executable); assert sys.version_info[:2] == (3, 12), sys.version"
       - name: Install test dependencies
         shell: pwsh
-        run: py -3 -m pip install -r requirements.txt pytest
+        run: python -m pip install -r requirements.txt pytest
       - name: Verify Python source syntax
         shell: pwsh
-        run: py -3 -m compileall -q src tests
+        run: python -m compileall -q src tests
       - name: Run unit tests
         shell: pwsh
-        run: py -3 -m pytest -q
+        run: python -m pytest -q
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
