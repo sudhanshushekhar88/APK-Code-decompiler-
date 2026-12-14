@@ -34,7 +34,12 @@ Copy-Item -Path 'THIRD_PARTY_NOTICES.md' -Destination 'dist\ApkCodeWorkbench\THI
 
 $Exe = Join-Path $Root 'dist\ApkCodeWorkbench\ApkCodeWorkbench.exe'
 if (-not (Test-Path $Exe)) { throw 'Expected application executable was not generated.' }
-& $Exe --self-test
+# The EXE is a GUI-subsystem process. Start-Process -Wait is required so
+# PowerShell does not check the report before the child process exits.
+$SelfTestProcess = Start-Process -FilePath $Exe -ArgumentList @('--self-test') -Wait -PassThru
+if ($SelfTestProcess.ExitCode -ne 0) {
+    throw "Packaged application self-test exited with code $($SelfTestProcess.ExitCode)."
+}
 $SelfTestReport = Join-Path (Split-Path $Exe -Parent) 'self-test-result.json'
 if (-not (Test-Path $SelfTestReport)) { throw 'Packaged application self-test did not create self-test-result.json.' }
 $SelfTest = Get-Content $SelfTestReport -Raw | ConvertFrom-Json
@@ -48,7 +53,15 @@ if ($Javac) {
     & javac -d $FixtureOutput 'tests\fixtures\SmokeFixture.java'
     if ($LASTEXITCODE -ne 0) { throw 'Could not compile Java smoke fixture.' }
     $FixtureClass = Join-Path $FixtureOutput 'com\example\apkworkbench\SmokeFixture.class'
-    & $Exe --decompile-smoke-test $FixtureClass $FixtureDecompile
+    $DecompileArguments = @(
+        '--decompile-smoke-test',
+        ('"{0}"' -f $FixtureClass),
+        ('"{0}"' -f $FixtureDecompile)
+    )
+    $DecompileProcess = Start-Process -FilePath $Exe -ArgumentList $DecompileArguments -Wait -PassThru
+    if ($DecompileProcess.ExitCode -ne 0) {
+        throw "Packaged decompilation smoke test exited with code $($DecompileProcess.ExitCode)."
+    }
     $DecompileReport = Join-Path (Split-Path $Exe -Parent) 'decompile-smoke-test-result.json'
     if (-not (Test-Path $DecompileReport)) { throw 'Decompilation smoke test did not create its report.' }
     $Decompile = Get-Content $DecompileReport -Raw | ConvertFrom-Json
