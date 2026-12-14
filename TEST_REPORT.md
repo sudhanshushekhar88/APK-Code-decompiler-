@@ -1,26 +1,17 @@
 # Test report
 
-## Local source validation (performed in the authoring environment)
-
-| Check | Result |
-|---|---|
-| Python source compilation | Passed |
-| JADX service unit tests | 3 passed |
-| Windows EXE generation | Not run here (Linux host) |
-| Windows runtime execution | Pending Windows CI workflow |
-| Packaged JADX CLI version test | Pending Windows CI workflow |
-| Packaged class-file decompilation test | Pending Windows CI workflow |
-
 ## Windows CI validation
 
-The workflow `.github/workflows/windows-build.yml` is configured to run on `windows-latest` and:
+The Windows x64 workflow now pins Python 3.12 and uses the exact Python executable supplied by actions/setup-python. It no longer calls the Windows py launcher, which previously selected Python 3.15 and caused dependency installation to fail with the pinned PySide6 6.10.1.
 
-1. Install Python 3.12, pytest and a JDK.
-2. Compile Python source and run the unit tests.
-3. Download the official JADX CLI and Windows-with-JRE release archives and verify SHA-256 digests.
-4. Build the onedir Windows executable.
-5. Execute `ApkCodeWorkbench.exe --self-test` to verify the bundled JADX CLI can run.
-6. Compile `SmokeFixture.java` and execute `--decompile-smoke-test`, confirming that JADX emits a Java source file.
-7. Upload the complete Windows distribution as a ZIP artifact.
+The installer now preserves the complete upstream JADX Windows GUI bundle (including adjacent launcher/runtime files) and places the bundled JRE beside the CLI distribution.
 
-A successful GitHub Actions run is required before claiming the Windows executable was built and runtime-tested. Source-level tests on Linux do not prove the Windows executable works.
+The workflow validates:
+
+1. Python source compilation and service unit tests.
+2. SHA-256 hashes of both official JADX release archives.
+3. The packaged EXE and its ability to invoke the bundled JADX CLI.
+4. A Java class-file decompilation smoke test that must produce a Java source file.
+5. Creation and upload of the complete Windows x64 distribution ZIP.
+
+Do not consider the Windows executable complete until a workflow run reports success and the artifact is present. A Linux source test does not substitute for Windows runtime validation.
