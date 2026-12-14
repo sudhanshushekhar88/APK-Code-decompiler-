@@ -3,11 +3,18 @@ $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 
 if (-not (Test-Path 'tools\jadx\bin\jadx.bat')) { & (Join-Path $Root 'setup_windows.ps1') }
-if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
-    throw 'Python 3.11+ is required. Install from https://www.python.org/downloads/windows/'
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+    throw 'Python 3.12 (64-bit) is required and must be available as the python command. Install from https://www.python.org/downloads/windows/'
+}
+$PythonVersion = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+$VersionParts = $PythonVersion.Trim() -split '\.'
+if ([int]$VersionParts[0] -ne 3 -or [int]$VersionParts[1] -ne 12) {
+    throw "This build is pinned to Python 3.12 because the PySide6/PyInstaller toolchain is validated on that version. Detected Python $PythonVersion. Put Python 3.12 first on PATH."
 }
 
-py -3 -m venv .venv
+# Use the exact Python selected on PATH. Do not use the Windows 'py -3'
+# launcher here: it can select a different interpreter than Actions setup-python.
+& python -m venv .venv
 if ($LASTEXITCODE -ne 0) { throw 'Could not create Python virtual environment.' }
 $Python = Join-Path $Root '.venv\Scripts\python.exe'
 & $Python -m pip install --upgrade pip
@@ -41,7 +48,7 @@ if ($Javac) {
     & $Exe --decompile-smoke-test $FixtureClass $FixtureDecompile
     if ($LASTEXITCODE -ne 0) { throw 'Packaged decompilation smoke test failed.' }
 } else {
-    Write-Warning 'JDK javac not found; skipped class-file round-trip smoke test.'
+    throw 'JDK javac is required for the decompilation smoke test but was not found on PATH.'
 }
 
 Write-Host 'Windows app build and bundled JADX smoke tests passed.' -ForegroundColor Green
