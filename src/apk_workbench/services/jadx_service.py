@@ -66,12 +66,18 @@ class JadxService:
             if path.is_file():
                 return path
         if os.name == "nt":
-            matches = sorted(root.glob("jadx-gui-*.exe"))
-            if matches:
-                return matches[0]
-            matches = sorted(root.glob("jadx-gui.exe"))
-            if matches:
-                return matches[0]
+            # The official Windows GUI distribution is a self-contained bundle.
+            # Search recursively but launch it from its own folder so adjacent
+            # app/runtime libraries stay discoverable by the native launcher.
+            for search_root in (root / "gui-runtime", root):
+                if not search_root.exists():
+                    continue
+                matches = sorted(search_root.rglob("jadx-gui-*.exe"))
+                if matches:
+                    return matches[0]
+                matches = sorted(search_root.rglob("jadx-gui.exe"))
+                if matches:
+                    return matches[0]
         return None
 
     def status(self) -> ToolStatus:
