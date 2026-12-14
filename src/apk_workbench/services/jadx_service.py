@@ -102,12 +102,13 @@ class JadxService:
         return env
 
     @staticmethod
-    def _command(executable: Path, args: list[str]) -> tuple[list[str], bool]:
+    def _command(executable: Path, args: list[str]) -> tuple[str | list[str], bool]:
         argv = [str(executable), *[str(arg) for arg in args]]
         if os.name == "nt" and executable.suffix.lower() in {".bat", ".cmd"}:
-            comspec = os.environ.get("COMSPEC", "cmd.exe")
-            command_line = subprocess.list2cmdline(argv)
-            return [comspec, "/d", "/s", "/c", f'"{command_line}"'], False
+            # Let Python invoke cmd.exe for batch files. Wrapping the entire
+            # list2cmdline result in another quote pair makes cmd treat the
+            # script path plus arguments as one executable name.
+            return subprocess.list2cmdline(argv), True
         return argv, False
 
     def popen_cli(self, args: list[str], *, cwd: Path | None = None) -> subprocess.Popen:
