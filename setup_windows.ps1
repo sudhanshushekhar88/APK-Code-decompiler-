@@ -38,7 +38,7 @@ $GuiExecutable = Get-ChildItem -Path $GuiExtract -Filter 'jadx-gui-*.exe' -File 
 $BundledJava = Get-ChildItem -Path $GuiExtract -Filter 'java.exe' -File -Recurse | Where-Object { $_.Directory.Name -eq 'bin' } | Select-Object -First 1
 if (-not $CliLauncher) { throw 'Official CLI archive is missing bin\jadx.bat.' }
 if (-not $GuiExecutable) { throw 'Official Windows GUI/JRE archive is missing jadx-gui-<version>.exe.' }
-if (-not $BundledJava) { throw 'Official Windows GUI/JRE archive is missing jre\bin\java.exe.' }
+if (-not $BundledJava) { throw 'Official Windows GUI/JRE archive is missing a bundled Java runtime.' }
 
 $CliRoot = $CliLauncher.Directory.Parent.FullName
 $JreRoot = $BundledJava.Directory.Parent.FullName
@@ -46,7 +46,13 @@ if (Test-Path $JadxDir) { Remove-Item $JadxDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $JadxDir | Out-Null
 Copy-Item -Path (Join-Path $CliRoot '*') -Destination $JadxDir -Recurse -Force
 Copy-Item -Path $JreRoot -Destination (Join-Path $JadxDir 'jre') -Recurse -Force
-Copy-Item -Path $GuiExecutable.FullName -Destination $JadxDir -Force
+
+# Keep the entire Windows GUI bundle together. Its EXE can depend on
+# adjacent app/runtime directories, so copying the launcher alone is unsafe.
+$GuiRuntimeDir = Join-Path $JadxDir 'gui-runtime'
+New-Item -ItemType Directory -Force -Path $GuiRuntimeDir | Out-Null
+Copy-Item -Path (Join-Path $GuiExtract '*') -Destination $GuiRuntimeDir -Recurse -Force
+
 foreach ($notice in @('LICENSE', 'README.md')) {
     $found = Get-ChildItem -Path $GuiExtract -Filter $notice -File -Recurse | Select-Object -First 1
     if ($found -and -not (Test-Path (Join-Path $JadxDir $notice))) {
@@ -57,5 +63,6 @@ Remove-Item $CliExtract, $GuiExtract -Recurse -Force
 
 if (-not (Test-Path (Join-Path $JadxDir 'bin\jadx.bat'))) { throw 'JADX CLI install verification failed.' }
 if (-not (Test-Path (Join-Path $JadxDir 'jre\bin\java.exe'))) { throw 'Bundled Java verification failed.' }
-if (-not (Get-ChildItem $JadxDir -Filter 'jadx-gui-*.exe' -File | Select-Object -First 1)) { throw 'JADX GUI verification failed.' }
-Write-Host "JADX $Version CLI + GUI + bundled JRE installed; archive checksums verified." -ForegroundColor Green
+$InstalledGui = Get-ChildItem (Join-Path $JadxDir 'gui-runtime') -Filter 'jadx-gui-*.exe' -File -Recurse | Select-Object -First 1
+if (-not $InstalledGui) { throw 'JADX GUI install verification failed.' }
+Write-Host "JADX $Version CLI + complete GUI bundle + CLI Java runtime installed; archive checksums verified." -ForegroundColor Green
